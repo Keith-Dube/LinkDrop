@@ -1,0 +1,120 @@
+import { isRecord, json, readJson, withBrowserCors } from './http.ts'
+import { type BuyerDetails, type PaymentStore, PaymentStoreError } from './payment-store.ts'
+import { isPaystackCheckoutUrl, type PaystackClient, paystackReferencePattern } from './paystack.ts'
+import { normalizeWhatsappPhone } from './phone.ts'
+
+const orderCodePattern = /^LD-[0-9A-F]{16}$/
+const checkoutErrors: Record<string, { status: number; message: string }> = {
+  checkout_not_found: { status: 404, message: 'Checkout link not found.' },
+  checkout_not_open: { status: 409, message: 'This order is no longer open for payment.' },
+  checkout_unavailable: { status: 409, message: 'This item is no longer available in the requested quantity.' },
+  checkout_invalid_details: { status: 400, message: 'Check your contact and delivery details.' },
+  checkout_details_locked: {
+    status: 409,
+    message: 'A payment is already set up. Enter the same details or contact the seller.',
+  },
+  checkout_amount_below_minimum: { status: 400, message: 'The order total is below Paystack’s minimum charge.' },
+}
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+function buyerDetails(body: unknown): BuyerDetails | null {
+  if (!isRecord(body)) return null
+  const orderCode = text(body.orderCode).toUpperCase()
+  const buyerName = text(body.buyerName)
+  const buyerEmail = text(body.buyerEmail).toLowerCase()
+  const buyerPhone = normalizeWhatsappPhone(text(body.buyerPhone))
+  const deliveryMethod = body.deliveryMethod
+  const deliveryAddress = deliveryMethod === 'delivery' ? text(body.deliveryAddress) : null
+
+  if (
+    !orderCodePattern.test(orderCode) || !buyerName || [...buyerName].length > 100 ||
+    buyerEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail) ||
+    !buyerPhone ||
+    (deliveryMethod !== 'delivery' && deliveryMethod !== 'pickup') ||
+    (deliveryAddress !== null && (!deliveryAddress || [...deliveryAddress].length > 500))
+  ) return null
+
+  return { orderCode, buyerName, buyerEmail, buyerPhone, deliveryMethod, deliveryAddress }
+}
+
+interface Dependencies {
+  appOrigin: string
+  store: PaymentStore
+  paystack: PaystackClient
+}
+
+export function createPaymentHandler({ appOrigin, store, paystack }: Dependencies) {
+  return withBrowserCors(appOrigin, async (request) => {
+    if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405)
+    const details = buyerDetails(await readJson(request))
+    if (!details) return json({ error: 'Check your contact and delivery details.' }, 400)
+
+    const order = await store.prepare(details).catch((error: unknown) => {
+      if (error instanceof PaymentStoreError && Object.hasOwn(checkoutErrors, error.message)) {
+        return checkoutErrors[error.message]
+      }
+      throw error
+    })
+    if ('message' in order) return json({ error: order.message }, order.status)
+
+    const { order_id: orderId, paystack_reference: reference } = order
+    if (isPaystackCheckoutUrl(order.authorization_url)) {
+      return json({ authorizationUrl: order.authorization_url, reference })
+    }
+    if (!order.claimed) return json({ error: 'A payment is being prepared. Please try again in a moment.' }, 409)
+
+    let authorizationUrl: string
+    try {
+      authorizationUrl = await paystack.initialize({
+        amount: order.total_cents,
+        callbackUrl: new URL(`/pay/${encodeURIComponent(details.orderCode)}`, appOrigin).href,
+        email: details.buyerEmail,
+        reference,
+      })
+    } catch {
+      // The provider URL has never left the server, so a retry can use a fresh reference.
+      await store.releaseInitialization(orderId, reference).catch(() => {
+        console.error('Could not release the payment initialization claim')
+      })
+      return json({ error: 'Paystack checkout is temporarily unavailable. Please try again.' }, 502)
+    }
+
+    if (!await store.saveAuthorization(orderId, reference, authorizationUrl)) {
+      return json({ error: 'This payment request changed. Refresh the checkout page and try again.' }, 409)
+    }
+    return json({ authorizationUrl, reference })
+  })
+}
+
+export function verifyPaymentHandler({ appOrigin, store, paystack }: Dependencies) {
+  return withBrowserCors(appOrigin, async (request) => {
+    if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405)
+    const body = await readJson(request)
+    const orderCode = isRecord(body) ? text(body.orderCode).toUpperCase() : ''
+    const reference = isRecord(body) ? text(body.reference) : ''
+    if (!orderCodePattern.test(orderCode) || !paystackReferencePattern.test(reference)) {
+      return json({ error: 'Check your payment reference.' }, 400)
+    }
+
+    const order = await store.get(orderCode, reference)
+    if (!order) return json({ state: 'failed' })
+    if (order.paid_at) return json({ state: 'paid' })
+    if (order.status === 'cancelled') return json({ state: 'failed' })
+
+    const transaction = await paystack.verify(reference).catch(() => null)
+    if (!transaction) return json({ state: 'pending' })
+    if (['abandoned', 'failed', 'reversed'].includes(transaction.status)) return json({ state: 'failed' })
+    if (transaction.status !== 'success') return json({ state: 'pending' })
+    if (transaction.amount !== order.total_cents || transaction.currency !== 'ZAR') {
+      console.error('Paystack verification amount or currency disagrees with checkout')
+      return json({ state: 'failed' })
+    }
+
+    const outcome = await store.applySuccess(transaction)
+    if (outcome === 'paid' || outcome === 'duplicate' || outcome === 'already_paid') return json({ state: 'paid' })
+    return json({ state: 'failed' })
+  })
+}

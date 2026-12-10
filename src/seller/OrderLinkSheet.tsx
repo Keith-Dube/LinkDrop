@@ -20,9 +20,10 @@ export function OrderLinkSheet({
   close: () => void;
   onCreated: (order: Order) => void;
 }) {
+  const productLabel = useId();
   const [products, setProducts] = useState<Product[] | null>(null);
-  const [productId, setProductId] = useState("");
-  const [quantity, setQuantity] = useState("1");
+  const [lines, setLines] = useState<{ key: number; id: string; quantity: string }[]>([]);
+  const [nextKey, setNextKey] = useState(1);
   const [deliveryFee, setDeliveryFee] = useState("");
   const [loadError, setLoadError] = useState("");
   const [submitError, setSubmitError] = useState("");
@@ -32,7 +33,7 @@ export function OrderLinkSheet({
   const [copied, setCopied] = useState<"link" | "message" | "">("");
   const [copyError, setCopyError] = useState("");
   const [showMessage, setShowMessage] = useState(false);
-  const productLabelId = useId();
+
 
   useEffect(() => {
     let current = true;
@@ -40,7 +41,7 @@ export function OrderLinkSheet({
       (items) => {
         if (!current) return;
         setProducts(items);
-        setProductId((selected) => items.some((item) => item.id === selected) ? selected : items[0]?.id ?? "");
+        if (items[0]) setLines([{ key: 0, id: items[0].id, quantity: "1" }]);
       },
       (error: unknown) => {
         if (current) setLoadError(sellerError(error, "Could not load your products."));
@@ -49,13 +50,17 @@ export function OrderLinkSheet({
     return () => { current = false; };
   }, [merchant.id, loadingVersion]);
 
-  const product = products?.find((item) => item.id === productId);
-  const units = Number(quantity);
-  const validQuantity = !!product && Number.isInteger(units) && units > 0 && units <= product.stock_count;
+  const selected = lines.map(({ id, quantity }) => ({
+    product: products?.find((item) => item.id === id),
+    units: Number(quantity),
+  }));
+  const validQuantity = selected.length > 0 && selected.every(({ product, units }) =>
+    product && Number.isInteger(units) && units > 0 && units <= product.stock_count);
+  const available = products?.find((item) => !lines.some((line) => line.id === item.id));
   const override = deliveryFee.trim() ? parseZar(deliveryFee) : null;
   const validFee = !deliveryFee.trim() || (override !== null && override >= 0);
   const feeCents = override ?? merchant.default_delivery_fee_cents;
-  const subtotal = product && validQuantity ? product.price_cents * units : 0;
+  const subtotal = validQuantity ? selected.reduce((sum, line) => sum + (line.product?.price_cents ?? 0) * line.units, 0) : 0;
   const total = subtotal + feeCents;
   const shareUrl = createdOrder ? checkoutUrl(createdOrder.order_code) : "";
   const shareMessage = createdOrder ? orderLinkMessage({
@@ -67,7 +72,7 @@ export function OrderLinkSheet({
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !product || !validQuantity) return;
+    if (busy || !validQuantity) return;
     setSubmitError("");
     if (!validFee) {
       setSubmitError("Enter a valid delivery fee in rand.");
@@ -80,9 +85,8 @@ export function OrderLinkSheet({
 
     setBusy(true);
     try {
-      const { data, error } = await supabase.rpc("create_order_link", {
-        p_product_id: product.id,
-        p_quantity: units,
+      const { data, error } = await supabase.rpc("create_multi_order_link", {
+        p_items: lines.map((line) => ({ product_id: line.id, quantity: Number(line.quantity) })),
         p_delivery_fee_cents: override,
       });
       if (error) throw error;
@@ -176,20 +180,34 @@ export function OrderLinkSheet({
           <div className="seller-sheet-content seller-form-stack">
             <p className="seller-sheet-description">Choose what you’re selling. Your customer fills in their details at checkout.</p>
             {submitError && <div className="notice notice-error" role="alert">{submitError}</div>}
-            <label className="field">
-              <span id={productLabelId}>Product</span>
-              <select aria-labelledby={productLabelId} disabled={busy} value={productId} onChange={(event) => {
-                setProductId(event.target.value);
-                setQuantity("1");
-              }} required>
-                {products.map((item) => <option value={item.id} key={item.id}>{item.name} · {formatZar(item.price_cents)}</option>)}
-              </select>
-            </label>
-            <label className="field">
-              <span>Quantity</span>
-              <input type="number" min="1" max={product?.stock_count} step="1" required disabled={busy} value={quantity} onChange={(event) => setQuantity(event.target.value)} />
-              {product && <small>{product.stock_count} in stock</small>}
-            </label>
+            {lines.map((line, index) => {
+              const item = selected[index].product;
+              const update = (change: Partial<typeof line>) =>
+                setLines((current) => current.map((entry) => entry.key === line.key ? { ...entry, ...change } : entry));
+              return (
+                <div className="seller-field-grid" key={line.key}>
+                  <label className="field"><span id={`${productLabel}-${line.key}`}>Product {index + 1}</span>
+                    <select aria-labelledby={`${productLabel}-${line.key}`} disabled={busy} value={line.id} onChange={(event) => update({ id: event.target.value, quantity: "1" })}>
+                      {products.filter((product) => product.id === line.id || !lines.some((entry) => entry.id === product.id))
+                        .map((product) => <option value={product.id} key={product.id}>{product.name} · {formatZar(product.price_cents)}</option>)}
+                    </select>
+                  </label>
+                  <label className="field"><span>Quantity</span>
+                    <input type="number" min="1" max={item?.stock_count} step="1" required disabled={busy}
+                      value={line.quantity} onChange={(event) => update({ quantity: event.target.value })} />
+                  </label>
+                  {lines.length > 1 && <button type="button" className="text-button" disabled={busy}
+                    onClick={() => setLines((current) => current.filter((entry) => entry.id !== line.id))}>Remove {item?.name}</button>}
+                </div>
+              );
+            })}
+            {available && lines.length < 20 && <button type="button" className="button button-secondary"
+              disabled={busy} onClick={() => {
+              setLines((current) => [...current, { key: nextKey, id: available.id, quantity: "1" }]);
+              setNextKey((current) => current + 1);
+            }}>
+              <Plus size={17} /> Add another product
+            </button>}
             <label className="field">
               <span>Delivery fee override <small>(optional)</small></span>
               <input inputMode="decimal" type="text" placeholder={formatZar(merchant.default_delivery_fee_cents)} disabled={busy} value={deliveryFee} onChange={(event) => setDeliveryFee(event.target.value)} />

@@ -20,6 +20,7 @@ export function paymentRuntime() {
   const secret = env('PAYSTACK_SECRET_KEY')
   return {
     secret,
+    live: secret.startsWith('sk_live_'),
     store: paymentStore(env('SUPABASE_URL'), projectSecret()),
     paystack: paystackClient(secret),
   }

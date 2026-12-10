@@ -7,6 +7,7 @@ export type Merchant = {
   slug: string
   whatsapp_phone: string
   default_delivery_fee_cents: number
+  pickup_instructions?: string | null
   created_at: string
 }
 
@@ -21,7 +22,10 @@ export type Product = {
   created_at: string
 }
 
+export type OrderItem = { product_id: string; product_name: string; quantity: number; unit_price_cents: number }
+
 export type Order = {
+  items?: OrderItem[] | null
   id: string
   order_code: string
   merchant_id: string
@@ -42,6 +46,7 @@ export type Order = {
   paystack_authorization_url: string | null
   payment_initialization_started_at: string | null
   inventory_shortfall: number
+  payment_review_required?: boolean
   paid_at: string | null
   created_at: string
 }
@@ -61,6 +66,8 @@ export type CheckoutSummary = Pick<
   business_name: string
   merchant_whatsapp_phone: string
   payment_started: boolean
+  items?: OrderItem[] | null
+  pickup_instructions?: string | null
 }
 
 export type BuyerDetails = {
@@ -89,6 +96,10 @@ export type Database = {
     Functions: {
       create_order_link: {
         Args: { p_product_id: string; p_quantity: number; p_delivery_fee_cents?: number | null }
+        Returns: Order
+      }
+      create_multi_order_link: {
+        Args: { p_items: { product_id: string; quantity: number }[]; p_delivery_fee_cents: number | null }
         Returns: Order
       }
       advance_order_status: {

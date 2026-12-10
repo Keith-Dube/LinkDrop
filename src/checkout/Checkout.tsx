@@ -38,7 +38,8 @@ function CheckoutPage({ orderCode }: { orderCode: string }) {
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [recheck, setRecheck] = useState(0)
   const [verification, setVerification] = useState<Verification>('checking')
-  const canVerify = Boolean(reference && summary?.status === 'awaiting_payment')
+  const [showForm, setShowForm] = useState(false)
+  const canVerify = Boolean(!showForm && (reference || summary?.payment_started) && summary?.status === 'awaiting_payment')
 
   useEffect(() => {
     if (!isConfigured) return
@@ -58,12 +59,16 @@ function CheckoutPage({ orderCode }: { orderCode: string }) {
     let timer: number | undefined
 
     async function verify(attempt: number) {
-      const { data, error } = await supabase.functions.invoke<{ state: 'paid' | 'pending' | 'failed' }>('verify-paystack-payment', {
+      const { data, error } = await supabase.functions.invoke<{ state: 'paid' | 'pending' | 'failed' | 'ready' }>('verify-paystack-payment', {
         body: { orderCode, reference },
       })
       if (disposed) return
       if (error || !data) {
         setVerification('error')
+        return
+      }
+      if (data.state === 'ready') {
+        setShowForm(true)
         return
       }
       setVerification(data.state)
@@ -116,6 +121,7 @@ function CheckoutPage({ orderCode }: { orderCode: string }) {
           setRecheck((attempt) => attempt + 1)
         }} onReturn={() => {
           setVerification('checking')
+          setShowForm(true)
           setParams({}, { replace: true })
         }} />
       ) : <PaymentForm summary={summary} />}
@@ -151,7 +157,9 @@ function OrderSummary({ summary, deliveryFee }: { summary: CheckoutSummary; deli
       <h2 id="order-summary-title">Order summary</h2>
       <div className="summary-product">
         <span className="summary-product-icon"><PackageCheck size={23} aria-hidden="true" /></span>
-        <div><strong>{summary.product_name}</strong><span>Quantity {summary.quantity}</span></div>
+        <div>{summary.items?.length ? summary.items.map((item) => (
+          <div key={item.product_id}><strong>{item.product_name}</strong><span>{item.quantity} × {formatZar(item.unit_price_cents)}</span></div>
+        )) : <><strong>{summary.product_name}</strong><span>Quantity {summary.quantity}</span></>}</div>
       </div>
       <dl>
         <div><dt>Subtotal</dt><dd>{formatZar(summary.subtotal_cents)}</dd></div>
@@ -186,7 +194,10 @@ function PaymentProgress({ state, summary, onRetry, onReturn }: {
           state === 'failed' ? <>
             <button className="button button-primary" onClick={onReturn}>Return to checkout</button>
             <SellerContact summary={summary} />
-          </> : <button className="button button-primary" onClick={onRetry}>Check payment status</button>}
+          </> : <>
+            <button className="button button-primary" onClick={onRetry}>Check payment status</button>
+            {summary.payment_started && <button className="button button-secondary" onClick={onReturn}>Reopen checkout</button>}
+          </>}
       </section>
       <OrderSummary summary={summary} deliveryFee={summary.delivery_fee_cents} />
     </div>
@@ -202,6 +213,9 @@ function PaymentCompleted({ summary }: { summary: CheckoutSummary }) {
         <span className="checkout-state-icon checkout-state-paid"><Check size={29} aria-hidden="true" /></span>
         <h2>Payment confirmed</h2>
         <p>{summary.business_name} has received your payment.</p>
+        {summary.delivery_method === "pickup" && summary.pickup_instructions && (
+          <p style={{ whiteSpace: "pre-wrap" }}>{summary.pickup_instructions}</p>
+        )}
         {['dispatched', 'delivered'].includes(summary.status) && <p>Order status <strong>{statusLabels[summary.status]}</strong></p>}
         {receiptLink && <a className="button button-whatsapp" href={receiptLink} target="_blank" rel="noreferrer">
           <MessageCircle size={18} aria-hidden="true" /> Share receipt on WhatsApp
@@ -298,7 +312,7 @@ function PaymentForm({ summary }: { summary: CheckoutSummary }) {
               placeholder="Street address, suburb, town and any drop-off instructions" rows={3} required />
           </label>
         ) : <div className="checkout-pickup-note">
-          <p>Arrange the pickup time and location with the seller.</p>
+          <p style={{ whiteSpace: "pre-wrap" }}>{summary.pickup_instructions || "Arrange the pickup time and location with the seller."}</p>
           <SellerContact summary={summary} pickup />
         </div>}
         {!payable && <Notice>Paystack requires an order total of at least {formatZar(100)}. Contact the seller to arrange this order.</Notice>}

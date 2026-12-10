@@ -161,3 +161,50 @@ Deno.test('callback verification distinguishes pending, wrong amounts and verifi
   assert.deepEqual(await (await wrongAmount(request({ orderCode, reference }))).json(), { state: 'failed' })
   assert.deepEqual(await (await verified(request({ orderCode, reference }))).json(), { state: 'paid' })
 })
+
+Deno.test('live checkout requires the seller mapping and routes to the configured subaccount', async () => {
+  const blocked = createPaymentHandler({ ...dependencies({
+    prepare: () => Promise.resolve(preparedOrder),
+    releaseInitialization: () => Promise.resolve(true),
+  }, {}), live: true })
+  assert.equal((await blocked(request(customer))).status, 409)
+  const routed = createPaymentHandler({ ...dependencies({
+    prepare: () => Promise.resolve({ ...preparedOrder, live_subaccount: 'ACCT_Seller' }),
+    saveAuthorization: () => Promise.resolve(true),
+  }, {
+    initialize: (input) => {
+      assert.equal(input.subaccount, 'ACCT_Seller')
+      return Promise.resolve(authorizationUrl)
+    },
+  }), live: true })
+  assert.equal((await routed(request(customer))).status, 200)
+})
+
+Deno.test('only the order owner can reopen a verified failed payment', async () => {
+  const restart = request({ orderCode, action: 'restart' })
+  restart.headers.set('Authorization', 'Bearer seller-token')
+  const handler = verifyPaymentHandler(dependencies({
+    authenticatedUser: () => Promise.resolve('seller'),
+    get: (_code, providedReference) => {
+      assert.equal(providedReference, null)
+      return Promise.resolve({ ...unconfirmedOrder, merchant_id: 'seller', reference })
+    },
+    retire: (orderId, priorReference) => {
+      assert.deepEqual([orderId, priorReference], ['order-id', reference])
+      return Promise.resolve(true)
+    },
+  }, { verify: () => Promise.resolve({ reference, amount: 45000, currency: 'ZAR', status: 'failed' }) }))
+  assert.deepEqual(await (await handler(restart)).json(), { state: 'ready' })
+  assert.equal((await handler(request({ orderCode, action: 'restart' }))).status, 403)
+})
+
+Deno.test('a seller restart leaves a processing payment intact', async () => {
+  const restart = request({ orderCode, action: 'restart' })
+  restart.headers.set('Authorization', 'Bearer seller-token')
+  const handler = verifyPaymentHandler(dependencies({
+    authenticatedUser: () => Promise.resolve('seller'),
+    get: () => Promise.resolve({ ...unconfirmedOrder, merchant_id: 'seller', reference }),
+    retire: () => assert.fail('Cannot retire a pending transaction'),
+  }, { verify: () => Promise.resolve({ reference, amount: 45000, currency: 'ZAR', status: 'pending' }) }))
+  assert.deepEqual(await (await handler(restart)).json(), { state: 'pending' })
+})

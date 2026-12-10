@@ -1,9 +1,10 @@
-import { LayoutDashboard, LogOut, PackageOpen } from 'lucide-react'
+import { LayoutDashboard, LogOut, PackageOpen, Settings } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { Login } from './auth/Login'
 import { Onboarding } from './auth/Onboarding'
+import { ShopSettings } from './seller/ShopSettings'
 import { Brand } from './components/Brand'
 import { Loading, Notice } from './components/Notice'
 import { isConfigured, supabase } from './lib/supabase'
@@ -67,10 +68,10 @@ function MerchantGate({ userId }: { userId: string }) {
       <Route path="*" element={<Navigate to="/onboarding" replace />} />
     </Routes>
   )
-  return <SellerShell merchant={merchant} />
+  return <SellerShell merchant={merchant} updateMerchant={setMerchant} />
 }
 
-function SellerShell({ merchant }: { merchant: Merchant }) {
+function SellerShell({ merchant, updateMerchant }: { merchant: Merchant; updateMerchant: (merchant: Merchant) => void }) {
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState(false)
   const initials = merchant.business_name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]?.toUpperCase()).join('')
@@ -96,6 +97,7 @@ function SellerShell({ merchant }: { merchant: Merchant }) {
         <nav className="seller-navigation" aria-label="Seller workspace">
           <NavLink to="/dashboard"><LayoutDashboard size={19} aria-hidden="true" /> <span>Dashboard</span></NavLink>
           <NavLink to="/products"><PackageOpen size={20} aria-hidden="true" /> <span>Products</span></NavLink>
+          <NavLink to="/settings"><Settings size={19} aria-hidden="true" /> <span>Settings</span></NavLink>
         </nav>
         <button className="button button-ghost seller-signout" type="button" onClick={() => void signOut()} disabled={signingOut}>
           <LogOut size={19} aria-hidden="true" /><span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
@@ -106,6 +108,7 @@ function SellerShell({ merchant }: { merchant: Merchant }) {
         <Suspense fallback={<Loading />}>
           <Routes>
             <Route path="/dashboard" element={<Dashboard merchant={merchant} />} />
+            <Route path="/settings" element={<ShopSettings merchant={merchant} onSaved={updateMerchant} />} />
             <Route path="/products" element={<Products merchant={merchant} />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>

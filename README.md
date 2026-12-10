@@ -47,13 +47,25 @@ The callback can verify a sandbox transaction from your local browser through th
 4. In Supabase Edge Function Secrets, set `APP_URL` to the exact frontend origin (scheme and hostname, with no path) and `PAYSTACK_SECRET_KEY` to your test secret. Use the same frontend origin for share links and payment returns. Supabase supplies the server-side database credentials at runtime. [Supabase Edge Function secrets](https://supabase.com/docs/guides/functions/secrets)
 5. Set the Paystack webhook for the matching test or live mode to `https://YOUR_PROJECT_REF.supabase.co/functions/v1/paystack-webhook`. LinkDrop verifies the `x-paystack-signature` HMAC-SHA512 over the raw request body using the configured Paystack API key. Enable card and Instant EFT in your South African Paystack account. When moving to live mode, set the live webhook and switch the Supabase secret to your live key. [Paystack webhooks](https://paystack.com/docs/payments/webhooks/) · [Paystack transaction API](https://paystack.com/docs/api/transaction/)
 
-This deployment uses one Paystack integration. All transactions settle to that account. Use separate Supabase projects and frontend origins to isolate test and live data.
+LinkDrop uses Paystack subaccounts to route settlement to independent sellers. Keep test and live projects separate. Test payments can use the platform test account until a test subaccount is assigned. Live checkout requires the seller to have an assigned live subaccount.
+
+### Set up a seller for payouts
+
+Create and verify the seller's bank account as a subaccount in Paystack. Use a 0% platform share for this setup. Paystack deducts its transaction fee from the seller's share. In the Supabase SQL Editor, map the seller's merchant ID to the resulting Paystack subaccount code. Use the matching Paystack mode.
+
+```sql
+insert into public.merchant_payout_accounts (merchant_id, test_subaccount)
+values ('SELLER_MERCHANT_UUID', 'ACCT_TEST_CODE')
+on conflict (merchant_id) do update set test_subaccount = excluded.test_subaccount;
+```
+
+For live routing, use the `live_subaccount` column and a live Paystack subaccount code. The platform administrator manages these mappings.
 
 ## Checkout and stock
 
 - The public order code grants access to a limited summary of that order. Treat checkout links as private to their recipients. Buyers submit their email for Paystack along with their fulfilment information. Sellers can see the contact and fulfilment details in their authenticated dashboard.
 - Delivery uses the fee quoted when the seller creates the link. Pickup removes the delivery fee. The seller can confirm pickup arrangements in WhatsApp. The amount payable must be at least R1.00.
-- The app reopens an existing hosted session with matching buyer details. If Paystack reports that the session has expired, the buyer can contact the seller to make alternative arrangements.
+- A buyer who returns to their order link can check the current payment or reopen the existing session. When Paystack reports a failed or abandoned attempt, the seller can open the order and select **Check payment and reopen checkout**, then resend the same order link. A late success on a replaced attempt flags the order for manual review in Paystack.
 - A verified callback and a signed webhook use the same database transaction. It checks the reference, amount and currency, records an idempotency event, updates the order, and decrements stock. Inventory is counted at payment time. If two payments compete for the last unit, LinkDrop records both legitimate payments and flags the stock shortfall for the seller.
 - The dashboard groups payments by Johannesburg calendar day. Cancelling an order changes its fulfilment status. Process payment refunds separately in Paystack.
 

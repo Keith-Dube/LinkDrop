@@ -13,9 +13,13 @@ interface PreparedPayment {
   paystack_reference: string
   authorization_url: string | null
   claimed: boolean
+  test_subaccount?: string | null
+  live_subaccount?: string | null
 }
 
 interface PaymentOrder {
+  merchant_id?: string
+  reference?: string
   order_id: string
   total_cents: number
   status: 'awaiting_payment' | 'paid' | 'dispatched' | 'delivered' | 'cancelled'
@@ -34,7 +38,9 @@ export interface PaymentStore {
   prepare(details: BuyerDetails): Promise<PreparedPayment>
   saveAuthorization(orderId: string, reference: string, url: string): Promise<boolean>
   releaseInitialization(orderId: string, reference: string): Promise<boolean>
-  get(orderCode: string, reference: string): Promise<PaymentOrder | null>
+  authenticatedUser?(authorization: string): Promise<string | null>
+  retire?(orderId: string, reference: string): Promise<boolean>
+  get(orderCode: string, reference: string | null): Promise<PaymentOrder | null>
   applySuccess(payment: PaymentSuccess): Promise<ApplyResult>
 }
 
@@ -58,8 +64,12 @@ type PaymentRpc = {
     args: { p_order_id: string; p_reference: string }
     result: boolean
   }
+  retire_failed_paystack_attempt: {
+    args: { p_order_id: string; p_reference: string }
+    result: boolean
+  }
   get_paystack_order: {
-    args: { p_order_code: string; p_reference: string }
+    args: { p_order_code: string; p_reference: string | null }
     result: PaymentOrder | null
   }
   apply_paystack_success: {
@@ -118,6 +128,20 @@ export function paymentStore(url: string, key: string): PaymentStore {
         p_order_id: orderId,
         p_reference: reference,
       }),
+    async authenticatedUser(authorization) {
+      if (!authorization.startsWith('Bearer ')) return null
+      const response = await fetch(new URL('/auth/v1/user', url), {
+        headers: { apikey: key, Authorization: authorization },
+        redirect: 'error',
+        signal: AbortSignal.timeout(5_000),
+      })
+      if (!response.ok) return null
+      const data: unknown = await response.json()
+      return data && typeof data === 'object' && 'id' in data && typeof data.id === 'string' ? data.id : null
+    },
+    retire: (orderId, reference) => rpc('retire_failed_paystack_attempt', {
+      p_order_id: orderId, p_reference: reference,
+    }),
     get: (orderCode, reference) => rpc('get_paystack_order', { p_order_code: orderCode, p_reference: reference }),
     applySuccess: (payment) =>
       rpc('apply_paystack_success', {

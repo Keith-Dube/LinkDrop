@@ -21,6 +21,7 @@ export function OrderDetailsSheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirmCancellation, setConfirmCancellation] = useState(false);
+  const [paymentFeedback, setPaymentFeedback] = useState("");
   const [copied, setCopied] = useState(false);
   const [showLink, setShowLink] = useState(false);
 
@@ -51,6 +52,31 @@ export function OrderDetailsSheet({
     }
   }
 
+  async function restartPayment() {
+    setBusy(true);
+    setError("");
+    setPaymentFeedback("");
+    try {
+      const { data, error: issue } = await supabase.functions.invoke<{ state: string }>("verify-paystack-payment", {
+        body: { orderCode: order.order_code, action: "restart" },
+      });
+      if (issue || !data) throw new Error("Could not check the previous payment. Try again.");
+      if (data.state === "ready" || data.state === "paid") {
+        const updated = await supabase.from("orders").select("*").eq("id", order.id).single();
+        if (updated.error) throw updated.error;
+        onChanged(updated.data);
+      }
+      setPaymentFeedback(data.state === "ready"
+        ? "Checkout is ready for a new payment. Copy and resend the same order link."
+        : data.state === "paid" ? "Paystack confirmed this payment."
+        : "A replacement is unavailable while Paystack has not confirmed that the previous attempt failed or was abandoned.");
+    } catch (issue: unknown) {
+      setError(sellerError(issue, "Could not check the previous payment."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(checkoutUrl(order.order_code));
@@ -68,6 +94,13 @@ export function OrderDetailsSheet({
           <StatusPill status={order.status} />
         </div>
         {error && <div className="notice notice-error" role="alert">{error}</div>}
+        {paymentFeedback && <div className="notice" role="status">{paymentFeedback}</div>}
+        {awaiting && order.paystack_authorization_url &&
+          <button className="button button-secondary" type="button" disabled={busy}
+            onClick={() => void restartPayment()}>Check payment and reopen checkout</button>}
+        {order.payment_review_required && <div className="notice notice-error" role="alert">
+          A previous payment attempt succeeded after checkout was reopened. Review this order in Paystack before fulfilment.
+        </div>}
         {order.inventory_shortfall > 0 && (
           <div className="notice seller-stock-notice">Payment received. Inventory was short by {order.inventory_shortfall} {order.inventory_shortfall === 1 ? "unit" : "units"}.</div>
         )}
@@ -75,6 +108,8 @@ export function OrderDetailsSheet({
           <div className="seller-product-icon" aria-hidden="true"><Package size={20} /></div>
           <div>
             <strong>{order.product_name}</strong>
+            {order.items && order.items.length > 1 && <ul>{order.items.map((item) =>
+              <li key={item.product_id}>{item.quantity} × {item.product_name}</li>)}</ul>}
             <p>{order.quantity} {order.quantity === 1 ? "unit" : "units"}</p>
           </div>
         </div>

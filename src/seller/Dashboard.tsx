@@ -260,6 +260,7 @@ function OrderRow({ order, onDetails }: { order: Order; onDetails: () => void })
       </td>
       <td role="cell" className="seller-order-status">
         <StatusPill status={order.status} />
+        {order.payment_review_required && <span className="seller-inventory-alert">Review payment</span>}
         {order.inventory_shortfall > 0 && (
           <span className="seller-inventory-alert">{order.inventory_shortfall} {order.inventory_shortfall === 1 ? "unit" : "units"} short</span>
         )}

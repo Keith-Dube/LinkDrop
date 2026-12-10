@@ -42,11 +42,12 @@ function buyerDetails(body: unknown): BuyerDetails | null {
 
 interface Dependencies {
   appOrigin: string
+  live?: boolean
   store: PaymentStore
   paystack: PaystackClient
 }
 
-export function createPaymentHandler({ appOrigin, store, paystack }: Dependencies) {
+export function createPaymentHandler({ appOrigin, store, paystack, live }: Dependencies) {
   return withBrowserCors(appOrigin, async (request) => {
     if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405)
     const details = buyerDetails(await readJson(request))
@@ -61,6 +62,12 @@ export function createPaymentHandler({ appOrigin, store, paystack }: Dependencie
     if ('message' in order) return json({ error: order.message }, order.status)
 
     const { order_id: orderId, paystack_reference: reference } = order
+    const subaccount = live ? order.live_subaccount : order.test_subaccount
+    if (live && !subaccount) {
+      if (order.claimed) await store.releaseInitialization(orderId, reference)
+      return json({ error: 'This shop is still setting up payouts. Contact the seller.' }, 409)
+    }
+
     if (isPaystackCheckoutUrl(order.authorization_url)) {
       return json({ authorizationUrl: order.authorization_url, reference })
     }
@@ -73,6 +80,7 @@ export function createPaymentHandler({ appOrigin, store, paystack }: Dependencie
         callbackUrl: new URL(`/pay/${encodeURIComponent(details.orderCode)}`, appOrigin).href,
         email: details.buyerEmail,
         reference,
+        ...(subaccount ? { subaccount } : {}),
       })
     } catch {
       // The provider URL has never left the server, so a retry can use a fresh reference.
@@ -94,24 +102,36 @@ export function verifyPaymentHandler({ appOrigin, store, paystack }: Dependencie
     if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405)
     const body = await readJson(request)
     const orderCode = isRecord(body) ? text(body.orderCode).toUpperCase() : ''
-    const reference = isRecord(body) ? text(body.reference) : ''
-    if (!orderCodePattern.test(orderCode) || !paystackReferencePattern.test(reference)) {
+    const requestedReference = isRecord(body) ? text(body.reference) : ''
+    const restart = isRecord(body) && body.action === 'restart'
+    if (!orderCodePattern.test(orderCode) || (requestedReference && !paystackReferencePattern.test(requestedReference))) {
       return json({ error: 'Check your payment reference.' }, 400)
     }
 
-    const order = await store.get(orderCode, reference)
-    if (!order) return json({ state: 'failed' })
+    const order = await store.get(orderCode, requestedReference || null)
+    if (restart) {
+      const authorization = request.headers.get('Authorization')
+      const user = authorization && await store.authenticatedUser?.(authorization)
+      if (!user || order?.merchant_id !== user) return json({ error: 'Order unavailable.' }, 403)
+    }
+    if (!order) return json({ state: requestedReference ? 'failed' : 'ready' })
     if (order.paid_at) return json({ state: 'paid' })
     if (order.status === 'cancelled') return json({ state: 'failed' })
 
+    const reference = order.reference || requestedReference
+    if (!reference) return json({ state: 'pending' })
     const transaction = await paystack.verify(reference).catch(() => null)
     if (!transaction) return json({ state: 'pending' })
-    if (['abandoned', 'failed', 'reversed'].includes(transaction.status)) return json({ state: 'failed' })
-    if (transaction.status !== 'success') return json({ state: 'pending' })
     if (transaction.amount !== order.total_cents || transaction.currency !== 'ZAR') {
       console.error('Paystack verification amount or currency disagrees with checkout')
       return json({ state: 'failed' })
     }
+    if (transaction.status === 'failed' || transaction.status === 'abandoned') {
+      if (restart && store.retire && await store.retire(order.order_id, reference)) return json({ state: 'ready' })
+      return json({ state: 'failed' })
+    }
+    if (transaction.status === 'reversed') return json({ state: 'failed' })
+    if (transaction.status !== 'success') return json({ state: 'pending' })
 
     const outcome = await store.applySuccess(transaction)
     if (outcome === 'paid' || outcome === 'duplicate' || outcome === 'already_paid') return json({ state: 'paid' })

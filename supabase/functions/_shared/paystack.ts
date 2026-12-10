@@ -8,7 +8,7 @@ interface PaystackTransaction extends PaymentSuccess {
 }
 
 export interface PaystackClient {
-  initialize(input: { amount: number; callbackUrl: string; email: string; reference: string }): Promise<string>
+  initialize(input: { amount: number; callbackUrl: string; email: string; reference: string; subaccount?: string }): Promise<string>
   verify(reference: string): Promise<PaystackTransaction | null>
 }
 
@@ -49,13 +49,14 @@ export function paystackClient(secret: string): PaystackClient {
   }
 
   return {
-    async initialize({ amount, callbackUrl, email, reference }) {
+    async initialize({ amount, callbackUrl, email, reference, subaccount }) {
       const data = await request('initialize', {
         amount,
         callback_url: callbackUrl,
         channels: ['card', 'eft'],
         currency: 'ZAR',
         email,
+        ...(subaccount ? { subaccount, bearer: 'subaccount' } : {}),
         reference,
       })
       if (!isRecord(data) || data.reference !== reference || !isPaystackCheckoutUrl(data.authorization_url)) {

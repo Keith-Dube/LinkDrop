@@ -1,4 +1,4 @@
-import { LayoutDashboard, LogOut, PackageOpen, Settings } from 'lucide-react'
+import { LayoutDashboard, LogOut, Moon, PackageOpen, Settings, Sun } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
@@ -12,6 +12,15 @@ import type { Merchant } from './lib/types'
 
 const Dashboard = lazy(async () => ({ default: (await import('./seller/Dashboard')).Dashboard }))
 const Products = lazy(async () => ({ default: (await import('./seller/Products')).Products }))
+const themeStorageKey = 'linkdrop-seller-theme'
+
+function readSellerTheme(): 'light' | 'dark' {
+  try {
+    return window.localStorage.getItem(themeStorageKey) === 'dark' ? 'dark' : 'light'
+  } catch {
+    return 'light'
+  }
+}
 
 export function SellerApp() {
   const [session, setSession] = useState<Session | null | undefined>(isConfigured ? undefined : null)
@@ -72,9 +81,20 @@ function MerchantGate({ userId }: { userId: string }) {
 }
 
 function SellerShell({ merchant, updateMerchant }: { merchant: Merchant; updateMerchant: (merchant: Merchant) => void }) {
+  const [theme, setTheme] = useState(readSellerTheme)
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState(false)
   const initials = merchant.business_name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]?.toUpperCase()).join('')
+
+  function toggleTheme() {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark'
+    setTheme(nextTheme)
+    try {
+      window.localStorage.setItem(themeStorageKey, nextTheme)
+    } catch {
+      // The current page can still switch themes when browser storage is unavailable.
+    }
+  }
 
   async function signOut() {
     setSigningOut(true)
@@ -87,7 +107,7 @@ function SellerShell({ merchant, updateMerchant }: { merchant: Merchant; updateM
   }
 
   return (
-    <div className="seller-shell">
+    <div className="seller-shell" data-theme={theme}>
       <aside className="seller-sidebar">
         <NavLink className="seller-brand" to="/dashboard" aria-label="LinkDrop dashboard"><Brand inverse /></NavLink>
         <div className="seller-account">
@@ -99,9 +119,21 @@ function SellerShell({ merchant, updateMerchant }: { merchant: Merchant; updateM
           <NavLink to="/products"><PackageOpen size={20} aria-hidden="true" /> <span>Products</span></NavLink>
           <NavLink to="/settings"><Settings size={19} aria-hidden="true" /> <span>Settings</span></NavLink>
         </nav>
-        <button className="button button-ghost seller-signout" type="button" onClick={() => void signOut()} disabled={signingOut}>
-          <LogOut size={19} aria-hidden="true" /><span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
-        </button>
+        <div className="seller-controls">
+          <button className="seller-theme" type="button" role="switch" aria-label="Dark mode"
+            aria-checked={theme === 'dark'} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            onClick={toggleTheme}>
+            <span className="seller-theme-label" aria-hidden="true">Appearance</span>
+            <span className="seller-theme-track" aria-hidden="true">
+              <span className="seller-theme-light"><Sun size={15} /></span>
+              <span className="seller-theme-dark"><Moon size={15} /></span>
+            </span>
+          </button>
+          <button className="button button-ghost seller-signout" type="button" onClick={() => void signOut()}
+            aria-label={signingOut ? 'Signing out' : 'Sign out'} disabled={signingOut}>
+            <LogOut size={19} aria-hidden="true" /><span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
+          </button>
+        </div>
       </aside>
       <main className="seller-content">
         {signOutError && <Notice tone="error">Could not sign out. Please try again.</Notice>}

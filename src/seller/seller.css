@@ -359,7 +359,7 @@
 }
 
 .seller-inventory-alert {
-  color: #8e4d11;
+  color: var(--warning, #8e4d11);
   font-weight: 750;
 }
 
@@ -400,9 +400,9 @@
   background: #8a8a8a;
 }
 
-.seller-pill--awaiting_payment .seller-pill-dot { background: #9c651c; }
+.seller-pill--awaiting_payment .seller-pill-dot { background: var(--warning, #9c651c); }
 .seller-pill--paid .seller-pill-dot,
-.seller-pill--delivered .seller-pill-dot { background: #16734d; }
+.seller-pill--delivered .seller-pill-dot { background: var(--success); }
 .seller-pill--dispatched .seller-pill-dot { background: var(--ink); }
 .seller-pill--cancelled .seller-pill-dot { background: var(--danger); }
 
@@ -458,7 +458,7 @@
 }
 
 .seller-stock-value--low {
-  color: #8e4d11;
+  color: var(--warning, #8e4d11);
 }
 
 .seller-switch {
@@ -505,6 +505,10 @@
   background: #fff;
 }
 
+.seller-switch[aria-checked="true"] .seller-switch-track > span {
+  background: var(--on-primary, #fff);
+}
+
 .seller-sheet {
   position: fixed;
   inset: auto 0 0;
@@ -523,6 +527,10 @@
 
 .seller-sheet::backdrop {
   background: #00000055;
+}
+
+.seller-shell[data-theme="dark"] .seller-sheet::backdrop {
+  background: #000a;
 }
 
 .seller-sheet-shell,
@@ -719,15 +727,15 @@
 }
 
 .seller-stock-notice {
-  color: #875414;
-  background: #fff2dc;
+  color: var(--warning, #875414);
+  background: var(--warning-bg, #fff2dc);
 }
 
 .seller-cancel-confirm {
   padding: .9rem;
-  border: 1px solid #f2d5df;
+  border: 1px solid var(--danger-border, #f2d5df);
   border-radius: .5rem;
-  background: #fff6f9;
+  background: var(--danger-bg, #fff6f9);
 }
 
 .seller-cancel-confirm p {
@@ -747,6 +755,16 @@
 
 .seller-sheet .seller-danger:hover {
   background: #881d38;
+}
+
+.seller-shell[data-theme="dark"] .seller-sheet .seller-danger {
+  border-color: var(--danger-border);
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.seller-shell[data-theme="dark"] .seller-sheet .seller-danger:not(:disabled):hover {
+  border-color: var(--danger);
 }
 
 .seller-settings {

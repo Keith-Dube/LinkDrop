@@ -13,6 +13,7 @@
   --muted: #626262;
   --primary: #111;
   --primary-dark: #303030;
+  --on-primary: #fff;
   --canvas: #fff;
   --surface: #fff;
   --border: #e5e5e5;
@@ -65,7 +66,7 @@ a { color: inherit; }
 
 .brand-mark svg { transform: rotate(-34deg); stroke-width: 2.15; }
 .brand-inverse { color: #fff; }
-.brand-inverse .brand-mark { background: #f7f7f7; color: var(--ink); }
+.brand-inverse .brand-mark { background: #f7f7f7; color: var(--dark); }
 
 .button {
   display: inline-flex;
@@ -85,10 +86,10 @@ a { color: inherit; }
 }
 
 .button:disabled { opacity: 0.58; }
-.button-primary { background: var(--primary); color: #fff; }
+.button-primary { background: var(--primary); color: var(--on-primary); }
 .button-primary:not(:disabled):hover { background: var(--primary-dark); }
 .button-secondary { background: var(--surface); color: var(--ink); border-color: var(--strong-border); }
-.button-secondary:not(:disabled):hover { background: var(--subtle); border-color: #bbb; }
+.button-secondary:not(:disabled):hover { background: var(--subtle); border-color: var(--hover-border, #bbb); }
 .button-ghost { color: var(--muted); }
 .button-ghost:not(:disabled):hover { color: var(--ink); background: var(--subtle); }
 .button-whatsapp { background: var(--surface); border-color: var(--strong-border); color: var(--ink); }
@@ -117,7 +118,7 @@ a { color: inherit; }
   color: var(--ink);
   font-size: 1rem;
 }
-.field input::placeholder, .field textarea::placeholder { color: #737373; opacity: 1; }
+.field input::placeholder, .field textarea::placeholder { color: var(--placeholder, #737373); opacity: 1; }
 .field textarea { line-height: 1.4; resize: vertical; }
 .field input:focus, .field textarea:focus, .field select:focus {
   outline: 2px solid #737373;
@@ -161,8 +162,8 @@ a { color: inherit; }
   font-size: 0.89rem;
 }
 .notice > svg { margin-top: 0.11rem; flex: none; }
-.notice-error { color: var(--danger); border-color: #ecd0d0; background: #fff7f7; }
-.notice-success { color: var(--success); border-color: #cde1d5; background: #f3faf6; }
+.notice-error { color: var(--danger); border-color: var(--danger-border, #ecd0d0); background: var(--danger-bg, #fff7f7); }
+.notice-success { color: var(--success); border-color: var(--success-border, #cde1d5); background: var(--success-bg, #f3faf6); }
 .loading-state { display: flex; align-items: center; justify-content: center; gap: 0.6rem; padding: 2.5rem 1rem; color: var(--muted); }
 .spinner { animation: spin 850ms linear infinite; color: var(--primary); }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -197,7 +198,39 @@ a { color: inherit; }
 .auth-alternate { min-height: 3rem; }
 .auth-switch { text-align: center; font-size: 0.93rem; margin-top: 0.12rem; }
 
-.seller-shell { min-height: 100svh; }
+.seller-shell {
+  min-height: 100svh;
+  background: var(--canvas);
+  color: var(--ink);
+}
+.seller-shell[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #000;
+  --surface: #0b0b0b;
+  --subtle: #161616;
+  --ink: #ededed;
+  --muted: #a1a1a1;
+  --border: #292929;
+  --strong-border: #434343;
+  --hover-border: #696969;
+  --placeholder: #929292;
+  --primary: #ededed;
+  --primary-dark: #fff;
+  --on-primary: #111;
+  --dark: #080808;
+  --dark-border: #292929;
+  --warning: #f2b766;
+  --warning-bg: #251b0e;
+  --danger: #ff9c9c;
+  --danger-bg: #281515;
+  --danger-border: #603333;
+  --success: #72d4a2;
+  --success-bg: #10231a;
+  --success-border: #2d513f;
+}
+:root:has(.seller-shell[data-theme="dark"]) { color-scheme: dark; background: #000; }
+.seller-shell[data-theme="dark"] :focus-visible { outline-color: #aaa; }
+.seller-shell[data-theme="dark"] ::selection { color: #111; background: #ededed; }
 .seller-sidebar {
   display: flex;
   align-items: center;
@@ -205,7 +238,7 @@ a { color: inherit; }
   color: #fafafa;
   border-bottom: 1px solid var(--dark-border);
   padding: 0.75rem 1.1rem;
-  gap: 1rem;
+  gap: 0.5rem;
 }
 .seller-sidebar :focus-visible { outline-color: #999; }
 .seller-brand { display: inline-flex; }
@@ -235,9 +268,44 @@ a { color: inherit; }
 }
 .seller-navigation > a.active { background: var(--subtle); color: var(--ink); }
 .seller-navigation > a:hover { color: var(--primary-dark); }
-.seller-signout { min-height: 2.6rem; margin-left: auto; padding-inline: 0.4rem; color: #aaa; }
+.seller-controls { margin-left: auto; display: flex; align-items: center; gap: 0.35rem; }
+.seller-theme {
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  border: 0;
+  border-radius: var(--radius);
+  color: #b5b5b5;
+}
+.seller-theme:hover { color: #fff; }
+.seller-theme-label { display: none; font-size: 0.89rem; font-weight: 550; }
+.seller-theme-track {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.13rem;
+  border-radius: 999px;
+  border: 1px solid #505050;
+  background: #191919;
+}
+.seller-theme-track > span {
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  color: #b5b5b5;
+}
+.seller-theme[aria-checked="false"] .seller-theme-light,
+.seller-theme[aria-checked="true"] .seller-theme-dark { background: #ededed; color: #111; }
+.seller-signout { min-height: 2.6rem; padding-inline: 0.4rem; color: #aaa; }
 .seller-signout:not(:disabled):hover { background: #232323; color: #fff; }
 .seller-content { margin-inline: auto; max-width: 86rem; padding: 1.6rem 1.07rem 5.4rem; min-width: 0; }
+
+@media (max-width: 22rem) {
+  .seller-signout { min-width: 2.65rem; }
+  .seller-signout > span { display: none; }
+}
 
 .checkout-frame { min-height: 100svh; }
 .checkout-top {
@@ -365,7 +433,10 @@ a { color: inherit; }
   .seller-navigation { position: static; display: flex; flex-direction: column; border: 0; padding: 0; gap: 0.32rem; background: transparent; }
   .seller-navigation > a { justify-content: flex-start; padding-inline: 0.69rem; gap: 0.66rem; color: #b5b5b5; }
   .seller-navigation > a:hover, .seller-navigation > a.active { background: #252525; color: #fff; }
-  .seller-signout { justify-content: flex-start; margin: auto 0 0; padding-inline: 0.68rem; }
+  .seller-controls { margin: auto 0 0; align-items: stretch; flex-direction: column; }
+  .seller-theme { justify-content: space-between; padding-inline: 0.68rem; }
+  .seller-theme-label { display: inline; }
+  .seller-signout { justify-content: flex-start; padding-inline: 0.68rem; }
   .seller-content { width: 100%; padding: 2.4rem clamp(1.5rem, 4vw, 3.6rem) 3.4rem; }
 }
 

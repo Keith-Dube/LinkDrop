@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { Brand } from '../components/Brand'
 import { Loading, Notice } from '../components/Notice'
+import { ThemeToggle } from '../components/theme'
 import { formatZar } from '../lib/format'
 import { isConfigured, supabase } from '../lib/supabase'
 import type { BuyerDetails, CheckoutSummary, DeliveryMethod } from '../lib/types'
@@ -18,7 +19,10 @@ function CheckoutFrame({ children }: { children: ReactNode }) {
     <div className="checkout-frame">
       <header className="checkout-top">
         <Brand />
-        <span><LockKeyhole size={16} aria-hidden="true" /> Secure checkout</span>
+        <div className="checkout-top-controls">
+          <span className="checkout-security"><LockKeyhole size={16} aria-hidden="true" /> Secure checkout</span>
+          <ThemeToggle />
+        </div>
       </header>
       <main className="checkout-main">{children}</main>
     </div>

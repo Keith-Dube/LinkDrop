@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en-ZA">
+<html lang="en-ZA" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,6 +7,16 @@
     <meta name="theme-color" content="#101010" />
     <meta name="referrer" content="no-referrer" />
     <title>LinkDrop — Social selling, sorted</title>
+    <script>
+      // Apply the saved seller preference before the first paint on every page.
+      try {
+        if (localStorage.getItem('linkdrop-seller-theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark'
+        }
+      } catch {
+        // Browser storage may be unavailable.
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

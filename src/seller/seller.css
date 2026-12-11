@@ -529,7 +529,7 @@
   background: #00000055;
 }
 
-.seller-shell[data-theme="dark"] .seller-sheet::backdrop {
+:root[data-theme="dark"] .seller-sheet::backdrop {
   background: #000a;
 }
 
@@ -757,13 +757,13 @@
   background: #881d38;
 }
 
-.seller-shell[data-theme="dark"] .seller-sheet .seller-danger {
+:root[data-theme="dark"] .seller-sheet .seller-danger {
   border-color: var(--danger-border);
   color: var(--danger);
   background: var(--danger-bg);
 }
 
-.seller-shell[data-theme="dark"] .seller-sheet .seller-danger:not(:disabled):hover {
+:root[data-theme="dark"] .seller-sheet .seller-danger:not(:disabled):hover {
   border-color: var(--danger);
 }
 

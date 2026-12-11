@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Brand } from './Brand'
+import { ThemeToggle } from './theme'
 
 export function AuthFrame({ children }: { children: ReactNode }) {
   return (
@@ -12,7 +13,10 @@ export function AuthFrame({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <section className="auth-work">
-        <div className="auth-mobile-brand"><Brand /></div>
+        <header className="auth-toolbar">
+          <Brand />
+          <ThemeToggle />
+        </header>
         {children}
       </section>
     </main>

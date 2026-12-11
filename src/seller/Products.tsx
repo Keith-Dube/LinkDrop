@@ -98,7 +98,6 @@ export function Products({ merchant }: { merchant: Merchant }) {
       <section className="seller-board" aria-labelledby="products-heading">
         <header className="seller-board-heading seller-board-heading--standalone">
           <div className="seller-board-title">
-            <div className="seller-board-icon"><Package size={20} aria-hidden="true" /></div>
             <h2 id="products-heading">Catalogue</h2>
             {products && <span className="seller-count">{products.length}</span>}
           </div>

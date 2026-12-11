@@ -58,7 +58,6 @@ export function Onboarding({ userId, onComplete }: { userId: string; onComplete:
     <AuthFrame>
       <div className="auth-card onboarding-card">
         <header className="auth-heading">
-          <span className="auth-intro">Seller setup</span>
           <h1>Set up your shop</h1>
           <p>These details appear on the checkout links you share.</p>
         </header>

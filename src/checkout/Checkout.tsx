@@ -1,4 +1,4 @@
-import { Check, CircleAlert, Clock3, CreditCard, LockKeyhole, MessageCircle, PackageCheck, Store, Truck } from 'lucide-react'
+import { Check, CircleAlert, Clock3, CreditCard, LockKeyhole, MessageCircle, Store, Truck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
@@ -155,12 +155,19 @@ function OrderSummary({ summary, deliveryFee }: { summary: CheckoutSummary; deli
   return (
     <section className="checkout-panel order-summary" aria-labelledby="order-summary-title">
       <h2 id="order-summary-title">Order summary</h2>
-      <div className="summary-product">
-        <span className="summary-product-icon"><PackageCheck size={23} aria-hidden="true" /></span>
-        <div>{summary.items?.length ? summary.items.map((item) => (
-          <div key={item.product_id}><strong>{item.product_name}</strong><span>{item.quantity} × {formatZar(item.unit_price_cents)}</span></div>
-        )) : <><strong>{summary.product_name}</strong><span>Quantity {summary.quantity}</span></>}</div>
-      </div>
+      <ul className="summary-products">
+        {summary.items?.length ? summary.items.map((item) => (
+          <li key={item.product_id}>
+            <div><strong>{item.product_name}</strong><span>Quantity {item.quantity}</span></div>
+            <span>{formatZar(item.unit_price_cents * item.quantity)}</span>
+          </li>
+        )) : (
+          <li>
+            <div><strong>{summary.product_name}</strong><span>Quantity {summary.quantity}</span></div>
+            <span>{formatZar(summary.subtotal_cents)}</span>
+          </li>
+        )}
+      </ul>
       <dl>
         <div><dt>Subtotal</dt><dd>{formatZar(summary.subtotal_cents)}</dd></div>
         <div><dt>Delivery</dt><dd>{formatZar(deliveryFee)}</dd></div>

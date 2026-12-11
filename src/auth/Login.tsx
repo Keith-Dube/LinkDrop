@@ -69,7 +69,6 @@ export function Login() {
     <AuthFrame>
       <div className="auth-card">
         <header className="auth-heading">
-          <span className="auth-intro">Seller workspace</span>
           <h1>{copy[mode].title}</h1>
           <p>{copy[mode].detail}</p>
         </header>

@@ -89,7 +89,7 @@ function SellerShell({ merchant, updateMerchant }: { merchant: Merchant; updateM
   return (
     <div className="seller-shell">
       <aside className="seller-sidebar">
-        <NavLink className="seller-brand" to="/dashboard" aria-label="LinkDrop dashboard"><Brand /></NavLink>
+        <NavLink className="seller-brand" to="/dashboard" aria-label="LinkDrop dashboard"><Brand inverse /></NavLink>
         <div className="seller-account">
           <span className="seller-avatar" aria-hidden="true">{initials}</span>
           <div><strong>{merchant.business_name}</strong><span>@{merchant.slug}</span></div>

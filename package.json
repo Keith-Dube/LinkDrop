@@ -13,8 +13,8 @@
   },
   "private": true,
   "dependencies": {
-    "@fontsource-variable/dm-sans": "^5.3.1",
-    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
     "@supabase/supabase-js": "^2.120.0",
     "lucide-react": "^1.88.0",
     "react": "^19.3.1",

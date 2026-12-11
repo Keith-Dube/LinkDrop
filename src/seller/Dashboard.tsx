@@ -1,6 +1,5 @@
 import {
-  ArrowDownLeft, ArrowLeft, ArrowRight, CalendarDays, Clock3, Ellipsis,
-  Link2, MessageCircle, Package, Plus, RefreshCw, ShoppingBag,
+  ArrowLeft, ArrowRight, Ellipsis, Link2, MessageCircle, Plus, RefreshCw, ShoppingBag,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -110,8 +109,8 @@ export function Dashboard({ merchant }: { merchant: Merchant }) {
     <div className="seller-page">
       <header className="seller-page-heading">
         <div>
-          <div className="seller-today"><CalendarDays size={15} aria-hidden="true" /> {dashboardDate.format(new Date())}</div>
           <h1>Dashboard</h1>
+          <p className="seller-today">{dashboardDate.format(new Date())}</p>
         </div>
         <div className="seller-heading-actions">
           <button type="button" className="button button-secondary seller-icon-button" aria-label="Refresh dashboard" title="Refresh dashboard" disabled={refreshing} onClick={refresh}>
@@ -126,26 +125,25 @@ export function Dashboard({ merchant }: { merchant: Merchant }) {
       {metrics?.error && <div className="notice notice-error" role="alert">{metrics.error}</div>}
       <dl className="seller-metrics" aria-label="Dashboard totals" aria-busy={!metrics}>
         <div className="seller-metric">
-          <dt><span className="seller-metric-icon seller-metric-icon--paid"><ArrowDownLeft size={22} aria-hidden="true" /></span> Paid today</dt>
+          <dt>Paid today</dt>
           <dd className="seller-metric-value">{metrics?.data ? formatZar(metrics.data.paidTodayCents) : "—"}</dd>
           <dd className="seller-metric-caption">South African time</dd>
         </div>
         <div className="seller-metric">
-          <dt><span className="seller-metric-icon seller-metric-icon--waiting"><Clock3 size={21} aria-hidden="true" /></span> Awaiting payment</dt>
+          <dt>Awaiting payment</dt>
           <dd className="seller-metric-value">{metrics?.data?.awaitingPaymentCount ?? "—"}</dd>
-          <dd><button type="button" className="seller-metric-link" onClick={() => selectFilter("awaiting_payment")}>View orders <ArrowRight size={14} /></button></dd>
+          <dd><button type="button" className="seller-metric-link" onClick={() => selectFilter("awaiting_payment")}>View orders</button></dd>
         </div>
         <div className="seller-metric">
-          <dt><span className="seller-metric-icon seller-metric-icon--stock"><Package size={20} aria-hidden="true" /></span> Low stock</dt>
+          <dt>Low stock</dt>
           <dd className="seller-metric-value">{metrics?.data?.lowStockCount ?? "—"}</dd>
-          <dd><Link to="/products" className="seller-metric-link">View products <ArrowRight size={14} /></Link></dd>
+          <dd><Link to="/products" className="seller-metric-link">View products</Link></dd>
         </div>
       </dl>
 
       <section className="seller-board" aria-labelledby="orders-heading">
         <header className="seller-board-heading">
           <div className="seller-board-title">
-            <div className="seller-board-icon"><ShoppingBag size={20} aria-hidden="true" /></div>
             <h2 id="orders-heading">Orders</h2>
             {board?.data && <span className="seller-count">{count}</span>}
           </div>
@@ -204,7 +202,7 @@ export function Dashboard({ merchant }: { merchant: Merchant }) {
             action={status === "all" ? (
               <button type="button" className="button button-secondary" onClick={() => setCreateOpen(true)}><Plus size={18} /> Create order link</button>
             ) : (
-              <button type="button" className="button button-secondary" onClick={() => selectFilter("all")}>View all orders <ArrowRight size={16} /></button>
+              <button type="button" className="button button-secondary" onClick={() => selectFilter("all")}>View all orders</button>
             )}
           >
             {status === "all" ? "Create a checkout link and share it with a customer to get started." : "Orders will appear here when they reach this status."}

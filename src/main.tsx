@@ -1,8 +1,8 @@
 import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
-import '@fontsource-variable/dm-sans'
-import '@fontsource-variable/manrope'
+import '@fontsource-variable/geist'
+import '@fontsource-variable/geist-mono'
 import './styles.css'
 import { Loading } from './components/Notice'
 

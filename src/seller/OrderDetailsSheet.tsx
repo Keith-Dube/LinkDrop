@@ -1,4 +1,4 @@
-import { ArrowRight, Check, ClipboardList, Copy, MessageCircle, Package, Truck } from "lucide-react";
+import { Check, ClipboardList, Copy, MessageCircle, Package, Truck } from "lucide-react";
 import { useState } from "react";
 import { formatZar } from "../lib/format";
 import { supabase } from "../lib/supabase";
@@ -172,7 +172,7 @@ export function OrderDetailsSheet({
             {busy ? "Updating…" : nextStatus === "dispatched" ? "Mark dispatched" : "Mark delivered"}
           </button>
         ) : (
-          <button className="button button-secondary" type="button" onClick={close} disabled={busy}>Done <ArrowRight size={16} /></button>
+          <button className="button button-secondary" type="button" onClick={close} disabled={busy}>Done</button>
         )}
       </footer>
     </Sheet>

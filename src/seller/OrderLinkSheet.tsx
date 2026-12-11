@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Copy, Link2, MessageCircle, Package, Plus } from "lucide-react";
+import { Check, Copy, Link2, MessageCircle, Package, Plus } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { formatZar, parseZar } from "../lib/format";
@@ -172,7 +172,7 @@ export function OrderLinkSheet({
           <EmptyState
             icon={<Package size={28} />}
             title="No products available"
-            action={<Link to="/products" className="button button-primary" onClick={close}>Manage products <ArrowRight size={16} /></Link>}
+            action={<Link to="/products" className="button button-primary" onClick={close}>Manage products</Link>}
           >Add an active product with stock to create a checkout link.</EmptyState>
         </div>
       ) : (

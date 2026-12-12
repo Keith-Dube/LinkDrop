@@ -1,5 +1,6 @@
 export type OrderStatus = 'awaiting_payment' | 'paid' | 'dispatched' | 'delivered' | 'cancelled'
 export type DeliveryMethod = 'delivery' | 'pickup'
+export type ProtectionState = 'awaiting_payment' | 'pending_receipt' | 'review' | 'released' | 'refunded'
 
 export type Merchant = {
   id: string
@@ -25,6 +26,9 @@ export type Product = {
 export type OrderItem = { product_id: string; product_name: string; quantity: number; unit_price_cents: number }
 
 export type Order = {
+  protection_state?: ProtectionState | null
+  promised_condition?: string | null
+  protection_review_after?: string | null
   items?: OrderItem[] | null
   id: string
   order_code: string
@@ -62,6 +66,9 @@ export type CheckoutSummary = Pick<
   | 'total_cents'
   | 'status'
   | 'delivery_method'
+  | 'protection_state'
+  | 'promised_condition'
+  | 'protection_review_after'
 > & {
   business_name: string
   merchant_whatsapp_phone: string
@@ -105,6 +112,14 @@ export type Database = {
       advance_order_status: {
         Args: { p_order_id: string; p_status: OrderStatus }
         Returns: Order
+      }
+      create_protected_order_link: {
+        Args: { p_items: { product_id: string; quantity: number }[]; p_delivery_fee_cents: number | null; p_promised_condition: string }
+        Returns: Order
+      }
+      respond_to_protected_order: {
+        Args: { p_order_code: string; p_buyer_token: string; p_action: 'confirm' | 'report'; p_issue?: string }
+        Returns: ProtectionState
       }
       get_checkout: { Args: { p_order_code: string }; Returns: CheckoutSummary | null }
     }

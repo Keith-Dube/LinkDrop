@@ -180,6 +180,23 @@ Deno.test('live checkout requires the seller mapping and routes to the configure
   assert.equal((await routed(request(customer))).status, 200)
 })
 
+Deno.test('protected test checkout does not send the seller split to Paystack', async () => {
+  const buyerProtectionToken = 'a'.repeat(64)
+  const handler = createPaymentHandler(dependencies({
+    prepare: (details) => {
+      assert.equal(details.buyerProtectionToken, buyerProtectionToken)
+      return Promise.resolve({ ...preparedOrder, protected_checkout: true, test_subaccount: 'ACCT_Seller' })
+    },
+    saveAuthorization: () => Promise.resolve(true),
+  }, {
+    initialize: (input) => {
+      assert.equal(input.subaccount, undefined)
+      return Promise.resolve(authorizationUrl)
+    },
+  }))
+  assert.equal((await handler(request({ ...customer, buyerProtectionToken }))).status, 200)
+})
+
 Deno.test('only the order owner can reopen a verified failed payment', async () => {
   const restart = request({ orderCode, action: 'restart' })
   restart.headers.set('Authorization', 'Bearer seller-token')

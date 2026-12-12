@@ -14,6 +14,8 @@ const checkoutErrors: Record<string, { status: number; message: string }> = {
     message: 'A payment is already set up. Enter the same details or contact the seller.',
   },
   checkout_amount_below_minimum: { status: 400, message: 'The order total is below Paystack’s minimum charge.' },
+  protection_test_only: { status: 409, message: 'This protected checkout is available in test mode only.' },
+  protection_browser_required: { status: 409, message: 'Use the same browser where this protected checkout started.' },
 }
 
 function text(value: unknown): string {
@@ -28,6 +30,7 @@ function buyerDetails(body: unknown): BuyerDetails | null {
   const buyerPhone = normalizeWhatsappPhone(text(body.buyerPhone))
   const deliveryMethod = body.deliveryMethod
   const deliveryAddress = deliveryMethod === 'delivery' ? text(body.deliveryAddress) : null
+  const buyerProtectionToken = text(body.buyerProtectionToken)
 
   if (
     !orderCodePattern.test(orderCode) || !buyerName || [...buyerName].length > 100 ||
@@ -37,7 +40,9 @@ function buyerDetails(body: unknown): BuyerDetails | null {
     (deliveryAddress !== null && (!deliveryAddress || [...deliveryAddress].length > 500))
   ) return null
 
-  return { orderCode, buyerName, buyerEmail, buyerPhone, deliveryMethod, deliveryAddress }
+  return { orderCode, buyerName, buyerEmail, buyerPhone, deliveryMethod, deliveryAddress,
+    ...(buyerProtectionToken ? { buyerProtectionToken } : {}),
+  }
 }
 
 interface Dependencies {
@@ -62,7 +67,7 @@ export function createPaymentHandler({ appOrigin, store, paystack, live }: Depen
     if ('message' in order) return json({ error: order.message }, order.status)
 
     const { order_id: orderId, paystack_reference: reference } = order
-    const subaccount = live ? order.live_subaccount : order.test_subaccount
+    const subaccount = order.protected_checkout ? null : live ? order.live_subaccount : order.test_subaccount
     if (live && !subaccount) {
       if (order.claimed) await store.releaseInitialization(orderId, reference)
       return json({ error: 'This shop is still setting up payouts. Contact the seller.' }, 409)

@@ -25,6 +25,8 @@ export function OrderLinkSheet({
   const [lines, setLines] = useState<{ key: number; id: string; quantity: string }[]>([]);
   const [nextKey, setNextKey] = useState(1);
   const [deliveryFee, setDeliveryFee] = useState("");
+  const [protectedCheckout, setProtectedCheckout] = useState(false);
+  const [promisedCondition, setPromisedCondition] = useState("");
   const [loadError, setLoadError] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [loadingVersion, setLoadingVersion] = useState(0);
@@ -85,10 +87,13 @@ export function OrderLinkSheet({
 
     setBusy(true);
     try {
-      const { data, error } = await supabase.rpc("create_multi_order_link", {
+      const orderArgs = {
         p_items: lines.map((line) => ({ product_id: line.id, quantity: Number(line.quantity) })),
         p_delivery_fee_cents: override,
-      });
+      };
+      const { data, error } = protectedCheckout
+        ? await supabase.rpc("create_protected_order_link", { ...orderArgs, p_promised_condition: promisedCondition.trim() })
+        : await supabase.rpc("create_multi_order_link", orderArgs);
       if (error) throw error;
       if (!data) throw new Error("The order link could not be created.");
       setCreatedOrder(data);
@@ -130,6 +135,7 @@ export function OrderLinkSheet({
               </div>
             </div>
             <p className="seller-sheet-description">Send this link in a WhatsApp or Instagram chat so your customer can choose delivery or pickup and pay.</p>
+            {createdOrder.protection_state && <div className="notice">Buyer protection test. Payment confirmation and release are simulated.</div>}
             {copyError && <div className="notice notice-error" role="alert">{copyError}</div>}
             <label className="field">
               <span>Checkout link</span>
@@ -213,6 +219,20 @@ export function OrderLinkSheet({
               <input inputMode="decimal" type="text" placeholder={formatZar(merchant.default_delivery_fee_cents)} disabled={busy} value={deliveryFee} onChange={(event) => setDeliveryFee(event.target.value)} />
               <small>Pickup is free. Leave blank to use your default delivery fee.</small>
             </label>
+            <label className="seller-active-field">
+              <span>
+                <strong>Buyer protection (test only)</strong>
+                <span>The buyer can confirm receipt or report an issue. Releases are simulated.</span>
+              </span>
+              <input type="checkbox" checked={protectedCheckout} disabled={busy}
+                onChange={(event) => setProtectedCheckout(event.target.checked)} />
+            </label>
+            {protectedCheckout && <label className="field">
+              <span>Promised condition</span>
+              <textarea required rows={3} maxLength={500} disabled={busy} value={promisedCondition}
+                onChange={(event) => setPromisedCondition(event.target.value)}
+                placeholder="Describe each item’s condition and what is included" />
+            </label>}
             <dl className="seller-cost">
               <div><dt>Subtotal</dt><dd>{formatZar(subtotal)}</dd></div>
               <div><dt>Delivery fee</dt><dd>{validFee ? formatZar(feeCents) : "—"}</dd></div>

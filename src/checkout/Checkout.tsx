@@ -7,9 +7,11 @@ import { Brand } from '../components/Brand'
 import { Loading, Notice } from '../components/Notice'
 import { ThemeToggle } from '../components/theme'
 import { formatZar } from '../lib/format'
+import { startBuyerProtection } from '../lib/protection'
 import { isConfigured, supabase } from '../lib/supabase'
 import type { BuyerDetails, CheckoutSummary, DeliveryMethod } from '../lib/types'
 import { normalizeWhatsappPhone, orderReceiptMessage, statusLabels, whatsappLink } from '../lib/whatsapp'
+import { BuyerProtection } from './BuyerProtection'
 
 type Verification = 'checking' | 'paid' | 'pending' | 'failed' | 'error'
 type PaymentResponse = { authorizationUrl: string; reference: string }
@@ -104,7 +106,9 @@ function CheckoutPage({ orderCode }: { orderCode: string }) {
   )
   if (!summary) return <CheckoutFrame><Loading label="Loading your order…" /></CheckoutFrame>
 
-  const isPaid = ['paid', 'dispatched', 'delivered'].includes(summary.status) || (canVerify && verification === 'paid')
+  const protectedAfterPayment = summary.protection_state && summary.protection_state !== 'awaiting_payment'
+  const isPaid = ['paid', 'dispatched', 'delivered'].includes(summary.status)
+    || (canVerify && verification === 'paid') || (summary.status === 'cancelled' && protectedAfterPayment)
 
   return (
     <CheckoutFrame>
@@ -223,11 +227,12 @@ function PaymentCompleted({ summary }: { summary: CheckoutSummary }) {
       <section className="checkout-panel checkout-state">
         <span className="checkout-state-icon checkout-state-paid"><Check size={29} aria-hidden="true" /></span>
         <h2>Payment confirmed</h2>
-        <p>{summary.business_name} has received your payment.</p>
+        <p>{summary.protection_state ? 'Paystack confirmed this test payment.' : `${summary.business_name} has received your payment.`}</p>
         {summary.delivery_method === "pickup" && summary.pickup_instructions && (
           <p style={{ whiteSpace: "pre-wrap" }}>{summary.pickup_instructions}</p>
         )}
         {['dispatched', 'delivered'].includes(summary.status) && <p>Order status <strong>{statusLabels[summary.status]}</strong></p>}
+        {summary.protection_state && <BuyerProtection key={summary.protection_state} summary={summary} />}
         {receiptLink && <a className="button button-whatsapp" href={receiptLink} target="_blank" rel="noreferrer">
           <MessageCircle size={18} aria-hidden="true" /> Share receipt on WhatsApp
         </a>}
@@ -267,6 +272,10 @@ function PaymentForm({ summary }: { summary: CheckoutSummary }) {
     if (!buyerName) return setError('Enter your full name.')
     if (!buyerPhone) return setError('Enter a valid phone number, for example 082 123 4567.')
     if (method === 'delivery' && !deliveryAddress) return setError('Enter your address or delivery notes.')
+    const buyerProtectionToken = summary.protection_state ? startBuyerProtection(summary.order_code) : null
+    if (summary.protection_state && !buyerProtectionToken) {
+      return setError('Enable browser storage to use this protected test checkout.')
+    }
     setError('')
     setBusy(true)
     const body: BuyerDetails & { orderCode: string } = {
@@ -277,7 +286,9 @@ function PaymentForm({ summary }: { summary: CheckoutSummary }) {
       deliveryMethod: method,
       ...(method === 'delivery' ? { deliveryAddress } : {}),
     }
-    const { data, error: startError } = await supabase.functions.invoke<PaymentResponse>('create-paystack-payment', { body })
+    const { data, error: startError } = await supabase.functions.invoke<PaymentResponse>('create-paystack-payment', {
+      body: { ...body, ...(buyerProtectionToken ? { buyerProtectionToken } : {}) },
+    })
     if (startError || !data?.authorizationUrl) {
       setError(await paymentError(startError))
       setBusy(false)
@@ -291,6 +302,11 @@ function PaymentForm({ summary }: { summary: CheckoutSummary }) {
       <OrderSummary summary={summary} deliveryFee={deliveryFee} />
       <form className="checkout-panel checkout-form" onSubmit={submit}>
         <h2>Your details</h2>
+        {summary.protection_state && <Notice>
+          <strong>Buyer protection test</strong>
+          <p>Use this browser to confirm receipt or report a problem after payment. Releases and refunds are simulated.</p>
+          {summary.promised_condition && <p className="protection-condition"><strong>Promised condition</strong><br />{summary.promised_condition}</p>}
+        </Notice>}
         {summary.payment_started && <Notice>Checkout has already started. Enter the same details to reopen Paystack.</Notice>}
         {error && <Notice tone="error">{error}</Notice>}
         <label className="field"><span>Full name</span>

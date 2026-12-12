@@ -21,7 +21,7 @@ export function paymentRuntime() {
   return {
     secret,
     live: secret.startsWith('sk_live_'),
-    store: paymentStore(env('SUPABASE_URL'), projectSecret()),
+    store: paymentStore(env('SUPABASE_URL'), projectSecret(), secret.startsWith('sk_test_')),
     paystack: paystackClient(secret),
   }
 }

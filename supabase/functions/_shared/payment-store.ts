@@ -5,6 +5,7 @@ export interface BuyerDetails {
   buyerPhone: string
   deliveryMethod: 'delivery' | 'pickup'
   deliveryAddress: string | null
+  buyerProtectionToken?: string
 }
 
 interface PreparedPayment {
@@ -15,6 +16,7 @@ interface PreparedPayment {
   claimed: boolean
   test_subaccount?: string | null
   live_subaccount?: string | null
+  protected_checkout?: boolean
 }
 
 interface PaymentOrder {
@@ -45,7 +47,7 @@ export interface PaymentStore {
 }
 
 type PaymentRpc = {
-  prepare_paystack_payment: {
+  prepare_checkout_payment: {
     args: {
       p_order_code: string
       p_buyer_name: string
@@ -53,6 +55,8 @@ type PaymentRpc = {
       p_buyer_phone: string
       p_delivery_method: BuyerDetails['deliveryMethod']
       p_delivery_address: string | null
+      p_buyer_token: string | null
+      p_test_mode: boolean
     }
     result: PreparedPayment
   }
@@ -80,7 +84,7 @@ type PaymentRpc = {
 
 export class PaymentStoreError extends Error {}
 
-export function paymentStore(url: string, key: string): PaymentStore {
+export function paymentStore(url: string, key: string, testMode: boolean): PaymentStore {
   const headers = new Headers({ apikey: key, 'Content-Type': 'application/json' })
   if (!key.startsWith('sb_secret_')) headers.set('Authorization', `Bearer ${key}`)
 
@@ -109,13 +113,15 @@ export function paymentStore(url: string, key: string): PaymentStore {
 
   return {
     prepare: (details) =>
-      rpc('prepare_paystack_payment', {
+      rpc('prepare_checkout_payment', {
         p_order_code: details.orderCode,
         p_buyer_name: details.buyerName,
         p_buyer_email: details.buyerEmail,
         p_buyer_phone: details.buyerPhone,
         p_delivery_method: details.deliveryMethod,
         p_delivery_address: details.deliveryAddress,
+        p_buyer_token: details.buyerProtectionToken ?? null,
+        p_test_mode: testMode,
       }),
     saveAuthorization: (orderId, reference, authorizationUrl) =>
       rpc('save_paystack_authorization', {

@@ -387,6 +387,11 @@ a { color: inherit; }
 .checkout-state .loading-state { padding: 0.15rem 0 0; }
 .checkout-state-icon { display: grid; place-items: center; width: 2.85rem; height: 2.85rem; border-radius: var(--radius); color: var(--ink); background: var(--subtle); }
 .checkout-state-paid { color: var(--success); background: var(--success-bg, #eaf5ed); }
+.buyer-protection { width: 100%; display: grid; gap: 0.75rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.buyer-protection h3 { font-size: 1rem; font-weight: 650; }
+.protection-actions { display: grid; gap: 0.55rem; justify-items: start; }
+.protection-actions .field { width: 100%; }
+.protection-condition { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 @media (max-width: 22rem) {
   .checkout-security { display: none; }

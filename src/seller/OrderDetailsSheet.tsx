@@ -6,6 +6,7 @@ import type { Order, OrderStatus } from "../lib/types";
 import { orderStatusMessage, whatsappLink } from "../lib/whatsapp";
 import { checkoutUrl, sellerError } from "./data";
 import { Sheet, StatusPill } from "./ui";
+import { protectionLabels, sellerProtectionState } from "../lib/protection";
 
 const initializationLeaseMs = 120_000;
 
@@ -26,6 +27,7 @@ export function OrderDetailsSheet({
   const [showLink, setShowLink] = useState(false);
 
   const awaiting = order.status === "awaiting_payment";
+  const protection = sellerProtectionState(order);
   const paymentStarted = order.payment_initialization_started_at
     && Date.now() - Date.parse(order.payment_initialization_started_at) < initializationLeaseMs;
   const canCancel = order.status === "paid" || order.status === "dispatched"
@@ -94,6 +96,14 @@ export function OrderDetailsSheet({
           <StatusPill status={order.status} />
         </div>
         {error && <div className="notice notice-error" role="alert">{error}</div>}
+        {protection && <div className="notice">
+          <div>
+            <strong>{protectionLabels[protection]}</strong>
+            {protection === "pending_receipt" && <p>Paystack confirmed the test payment. After you mark this order delivered, the buyer has 48 hours to confirm receipt before manual review.</p>}
+            {protection === "review" && <p>A LinkDrop administrator will review this order. This test does not move funds.</p>}
+            {order.promised_condition && <p className="protection-condition">{order.promised_condition}</p>}
+          </div>
+        </div>}
         {paymentFeedback && <div className="notice" role="status">{paymentFeedback}</div>}
         {awaiting && order.paystack_authorization_url &&
           <button className="button button-secondary" type="button" disabled={busy}
@@ -154,7 +164,9 @@ export function OrderDetailsSheet({
         {confirmCancellation && canCancel && (
           <div className="seller-cancel-confirm">
             <strong>Cancel this order?</strong>
-            <p>{order.paid_at ? "Any refund for this order must be issued separately in Paystack." : "This checkout link will stop accepting payments."}</p>
+            <p>{order.paid_at
+              ? (protection ? "An open protection test will go to manual review." : "Any refund for this order must be issued separately in Paystack.")
+              : "This checkout link will stop accepting payments."}</p>
             <div className="seller-share-actions">
               <button className="button button-secondary" type="button" disabled={busy} onClick={() => setConfirmCancellation(false)}>Keep order</button>
               <button className="button seller-danger" type="button" disabled={busy} onClick={() => void advance("cancelled")}>{busy ? "Cancelling…" : "Confirm cancellation"}</button>

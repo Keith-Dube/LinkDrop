@@ -63,6 +63,19 @@ For live routing, use the `live_subaccount` column and a live Paystack subaccoun
 
 ## Checkout and stock
 
+### Buyer protection sandbox
+
+In **Create order link**, enable **Buyer protection (test only)** and describe the promised condition. The buyer pays via Paystack in test mode. LinkDrop keeps test payment confirmation separate from the simulated release and skips the seller subaccount on this checkout. The buyer uses the same browser to confirm receipt or report an issue. The seller can mark delivery to open confirmation, and 48 hours without buyer confirmation moves the order to manual review. Reports also enter this queue.
+
+An administrator can inspect and resolve sandbox reviews in the Supabase SQL Editor. A resolution records a simulated release or refund in LinkDrop.
+
+```sql
+select * from public.list_protection_reviews();
+select public.resolve_protection_review('ORDER_CODE', 'released'); -- or 'refunded'
+```
+
+For a real escrow launch, arrange custody, settlement control, and refunds with an approved payment partner before changing any live payment flow. The existing Paystack subaccount split follows its settlement schedule.
+
 - The public order code grants access to a limited summary of that order. Treat checkout links as private to their recipients. Buyers submit their email for Paystack along with their fulfilment information. Sellers can see the contact and fulfilment details in their authenticated dashboard.
 - Delivery uses the fee quoted when the seller creates the link. Pickup removes the delivery fee. The seller can confirm pickup arrangements in WhatsApp. The amount payable must be at least R1.00.
 - A buyer who returns to their order link can check the current payment or reopen the existing session. When Paystack reports a failed or abandoned attempt, the seller can open the order and select **Check payment and reopen checkout**, then resend the same order link. A late success on a replaced attempt flags the order for manual review in Paystack.
